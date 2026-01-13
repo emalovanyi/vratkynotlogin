@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vrátenie tovaru | GymBeam</title>
+    <style>
+        :root {
+            --gb-red: #ff2d25;
+            --gb-black: #1a1a1a;
+            --gb-grey-bg: #f4f4f4;
+            --gb-grey-medium: #e0e0e0;
+            --gb-blue-info: #e7f1ff;
+        }
+
+        body { font-family: -apple-system, sans-serif; margin: 0; background: #fff; color: var(--gb-black); }
+        .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+
+        /* Timeline / Krokovník */
+        .timeline { display: flex; align-items: center; justify-content: space-between; margin-bottom: 50px; position: relative; }
+        .timeline::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--gb-grey-medium); z-index: 1; transform: translateY(-50%); }
+        .step-item { position: relative; z-index: 2; text-align: center; }
+        .step-circle { width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 1px solid var(--gb-grey-medium); display: flex; align-items: center; justify-content: center; font-weight: 700; transition: 0.3s; }
+        .step-item.active .step-circle { background: var(--gb-black); color: #fff; border-color: var(--gb-black); }
+        .step-item.completed .step-circle { background: var(--gb-red); color: #fff; border-color: var(--gb-red); }
+
+        /* Card štýl pre kroky */
+        .step-content { display: none; background: #fff; padding: 30px; border-radius: 4px; border: 1px solid var(--gb-grey-medium); }
+        .step-content.active { display: block; }
+        h2 { font-weight: 800; text-transform: uppercase; font-size: 20px; margin-top: 0; margin-bottom: 25px; }
+
+        /* Form styling */
+        .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+        label { font-size: 14px; font-weight: 700; }
+        input { padding: 15px; border: 2px solid var(--gb-black); font-size: 16px; outline: none; width: 100%; box-sizing: border-box; }
+        
+        /* Produkt list */
+        .product-item { display: flex; align-items: center; gap: 20px; padding: 15px 0; border-bottom: 1px solid var(--gb-grey-medium); }
+        .product-item img { width: 60px; height: 60px; object-fit: contain; }
+        .product-info { flex: 1; font-weight: 600; }
+        select { padding: 10px; border: 1px solid var(--gb-black); width: 220px; }
+
+        /* Doprava grid */
+        .shipping-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .shipping-card { border: 2px solid var(--gb-grey-medium); padding: 25px; text-align: center; cursor: pointer; transition: 0.2s; }
+        .shipping-card.selected { border-color: var(--gb-red); background: #fffafa; }
+
+        /* Info banner */
+        .info-banner { background: var(--gb-blue-info); padding: 20px; border-radius: 4px; font-size: 14px; color: #004085; display: flex; gap: 15px; align-items: flex-start; line-height: 1.6; }
+        .info-banner i { border: 2px solid #004085; border-radius: 50%; width: 20px; height: 20px; display: flex; justify-content: center; align-items: center; flex-shrink: 0; font-weight: 800; font-style: normal; }
+
+        /* Prehľad (Review Box) */
+        .review-box { background: var(--gb-grey-bg); padding: 20px; border-radius: 4px; margin-bottom: 20px; }
+        .review-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--gb-grey-medium); }
+        .review-row:last-child { border-bottom: none; }
+        .review-row span { font-weight: 700; }
+
+        /* Tlačidlá */
+        .actions { display: flex; justify-content: space-between; margin-top: 30px; }
+        .btn { padding: 16px 40px; font-weight: 800; text-transform: uppercase; cursor: pointer; border: none; font-size: 14px; }
+        .btn-confirm { background: var(--gb-red); color: #fff; }
+        .btn-back { background: #fff; border: 1px solid var(--gb-grey-medium); }
+
+        /* QR Modal */
+        #qrModal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; }
+        .modal-content { background: #fff; padding: 20px; border-radius: 8px; position: relative; text-align: center; }
+        .close-modal { position: absolute; top: 0; right: 10px; font-size: 35px; cursor: pointer; font-weight: bold; }
+
+        /* Špeciálne pre 5. krok */
+        .asset-box { background: var(--gb-grey-bg); padding: 20px; border-radius: 8px; text-align: center; margin-top: 20px; }
+        .summary-list { text-align: left; background: var(--gb-grey-bg); padding: 20px; }
+        .qr-thumb { cursor: pointer; transition: transform 0.2s; border: 1px solid #ccc; padding: 5px; background: #fff; }
+        .qr-thumb:hover { transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="timeline">
+        <div class="step-item active" id="t1"><div class="step-circle">1</div></div>
+        <div class="step-item" id="t2"><div class="step-circle">2</div></div>
+        <div class="step-item" id="t3"><div class="step-circle">3</div></div>
+        <div class="step-item" id="t4"><div class="step-circle">4</div></div>
+        <div class="step-item" id="t5"><div class="step-circle">5</div></div>
+    </div>
+
+    <div class="step-content active" id="s1">
+        <h2>Vyhľadanie objednávky</h2>
+        <div class="field"><label>Číslo objednávky / ID *</label><input type="text" id="orderId" placeholder="Napr. 15002217709"></div>
+        <div class="field"><label>E-mail *</label><input type="email" id="orderEmail" placeholder="vas@email.sk"></div>
+        <div class="actions" style="justify-content: flex-end;"><button class="btn btn-confirm" onclick="nextStep(2)">Pokračovať</button></div>
+    </div>
+
+    <div class="step-content" id="s2">
+        <h2>Vyberte produkty na vrátenie</h2>
+        <div class="product-item">
+            <input type="checkbox" checked style="width:20px; height:20px; accent-color:var(--gb-red);">
+            <img src="https://gymbeam.sk/media/catalog/product/cache/1/image/1800x/040ec09b1e35df139433887a97daa66f/s/h/shaker_transparent_black_700ml_gymbeam_1.jpg">
+            <div class="product-info">Šejker Transparent Black 700 ml</div>
+            <select><option>Poškodený tovar</option><option>Nesprávna veľkosť</option></select>
+        </div>
+        <div class="actions">
+            <button class="btn btn-back" onclick="nextStep(1)">Späť</button>
+            <button class="btn btn-confirm" onclick="nextStep(3)">Pokračovať</button>
+        </div>
+    </div>
+
+    <div class="step-content" id="s3">
+        <h2>Zvoľte spôsob vrátenia</h2>
+        <div class="shipping-grid">
+            <div class="shipping-card" id="cardLocker" onclick="selectShip('locker')"><strong>Locker / Balíkobox</strong></div>
+            <div class="shipping-card" id="cardCourier" onclick="selectShip('courier')"><strong>Kuriér</strong></div>
+        </div>
+        <div class="actions">
+            <button class="btn btn-back" onclick="nextStep(2)">Späť</button>
+            <button class="btn btn-confirm" onclick="nextStep(4)">Pokračovať</button>
+        </div>
+    </div>
+
+    <div class="step-content" id="s4">
+        <h2>Kontaktné a platobné údaje</h2>
+        <div class="info-banner" style="margin-bottom:20px;">
+            <i>i</i>
+            <span>Objednávka bola zaplatená na dobierku. Na vrátenie peňazí je potrebné zadať IBAN, na ktorý vám peniaze pošleme.</span>
+        </div>
+        <div class="field">
+            <label>IBAN pre vrátenie peňazí *</label>
+            <input type="text" id="iban" placeholder="SK00 0000 0000 0000 0000 0000">
+        </div>
+        <div id="courierFields" style="display:none;">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;">
+                <div class="field"><label>Meno *</label><input type="text" id="fname" placeholder="Kateryna"></div>
+                <div class="field"><label>Priezvisko *</label><input type="text" id="lname" placeholder="Afanasieva"></div>
+                <div class="field" style="grid-column: span 2;"><label>Ulica *</label><input type="text" id="street"></div>
+                <div class="field"><label>Mesto *</label><input type="text" id="city"></div>
+                <div class="field"><label>PSČ *</label><input type="text" id="zip"></div>
+                <div class="field" style="grid-column: span 2;"><label>Telefón *</label><input type="tel" id="phone"></div>
+            </div>
+        </div>
+        <div class="actions">
+            <button class="btn btn-back" onclick="nextStep(3)">Späť</button>
+            <button class="btn btn-confirm" onclick="prepareReview()">Pokračovať na prehľad</button>
+        </div>
+    </div>
+
+    <div class="step-content" id="s5">
+        <div id="reviewSection">
+            <h2>Skontrolujte si zadané údaje</h2>
+            <div class="review-box" id="reviewContent"></div>
+            <div class="actions">
+                <button class="btn btn-back" onclick="nextStep(4)">Späť / Upraviť</button>
+                <button class="btn btn-confirm" onclick="submitFinal()">Potvrdiť a odoslať vrátenie</button>
+            </div>
+        </div>
+
+        <div id="lockerSuccess" style="display:none;">
+            <h2>Vaša požiadavka bola prijatá!</h2>
+            <div class="info-banner"><i>i</i><div>Produkt správne zabaľte a využite údaje nižšie.</div></div>
+            <div class="asset-box">
+                <p><strong>Kód na vrátenie:</strong></p>
+                <div style="font-size: 24px; font-weight: 800; color: var(--gb-red);">GB-882-QX</div>
+            </div>
+            <div class="asset-box">
+                <p><strong>QR kód (kliknite pre zväčšenie):</strong></p>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=GB-RETURN-882" class="qr-thumb" width="120" onclick="openQR()">
+            </div>
+            <div class="asset-box"><button class="btn btn-confirm">Stiahnuť štítok PDF</button></div>
+        </div>
+
+        <div id="courierSuccess" style="display:none;">
+            <h2>Kuriér bol úspešne objednaný!</h2>
+            <p>Súhrn vyzdvihnutia:</p>
+            <div class="review-box" id="courierFinalSummary"></div>
+            <div class="info-banner" style="margin-top:20px;"><i>i</i><span>Kuriér vás bude kontaktovať ohľadom vyzdvihnutia.</span></div>
+        </div> 
+    </div>
+</div>
+
+<div id="qrModal" onclick="closeQR()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <span class="close-modal" onclick="closeQR()">&times;</span>
+        <h3>Váš QR kód</h3>
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=350x350&data=GB-RETURN-882" alt="Zväčšený QR kód">
+    </div>
+</div>
+
+<script>
+    let currentMethod = '';
+
+    function selectShip(method) {
+        currentMethod = method;
+        document.getElementById('cardLocker').classList.toggle('selected', method === 'locker');
+        document.getElementById('cardCourier').classList.toggle('selected', method === 'courier');
+        document.getElementById('courierFields').style.display = (method === 'courier') ? 'block' : 'none';
+    }
+
+    function nextStep(step) {
+        // Skryť všetky sekcie
+        document.querySelectorAll('.step-content').forEach(s => s.classList.remove('active'));
+        // Zobraziť aktuálnu sekciu
+        document.getElementById('s' + step).classList.add('active');
+        
+        // Aktualizovať timeline
+        document.querySelectorAll('.step-item').forEach((t, i) => {
+            t.classList.toggle('active', i+1 === step);
+            t.classList.toggle('completed', i+1 < step);
+        });
+
+        // Ak sa vraciame zo 5. kroku, resetujeme zobrazenie úspechu
+        if(step < 5) {
+            document.getElementById('reviewSection').style.display = 'block';
+            document.getElementById('lockerSuccess').style.display = 'none';
+            document.getElementById('courierSuccess').style.display = 'none';
+        }
+    }
+
+    function prepareReview() {
+        // Vytvorenie prehľadu údajov
+        let html = `<div class="review-row">Spôsob vrátenia: <span>${currentMethod === 'locker' ? 'Locker' : 'Kuriér'}</span></div>`;
+        html += `<div class="review-row">IBAN: <span>${document.getElementById('iban').value}</span></div>`;
+        
+        if(currentMethod === 'courier') {
+            html += `<div class="review-row">Meno: <span>${document.getElementById('fname').value} ${document.getElementById('lname').value}</span></div>`;
+            html += `<div class="review-row">Adresa: <span>${document.getElementById('street').value}, ${document.getElementById('zip').value} ${document.getElementById('city').value}</span></div>`;
+            html += `<div class="review-row">Telefón: <span>${document.getElementById('phone').value}</span></div>`;
+        }
+        
+        document.getElementById('reviewContent').innerHTML = html;
+        nextStep(5);
+    }
+
+    function submitFinal() {
+        // Skryť prehľad a zobraziť finálny úspech
+        document.getElementById('reviewSection').style.display = 'none';
+        if (currentMethod === 'locker') {
+            document.getElementById('lockerSuccess').style.display = 'block';
+        } else {
+            document.getElementById('courierSuccess').style.display = 'block';
+            document.getElementById('courierFinalSummary').innerHTML = document.getElementById('reviewContent').innerHTML;
+        }
+    }
+
+    function openQR() { document.getElementById('qrModal').style.display = 'flex'; }
+    function closeQR() { document.getElementById('qrModal').style.display = 'none'; }
+</script>
+
+</body>
+</html>
